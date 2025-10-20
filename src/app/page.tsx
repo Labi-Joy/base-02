@@ -1,103 +1,206 @@
-import Image from "next/image";
+'use client'
 
-export default function Home() {
+import React, { useState, useEffect } from 'react';
+import { ConnectWallet, Wallet, WalletDropdown, WalletDropdownLink, WalletDropdownDisconnect } from '@coinbase/onchainkit/wallet';
+import { Address, Avatar, Name, Identity, EthBalance } from '@coinbase/onchainkit/identity';
+import { useAccount, useReadContract, useWriteContract, useWaitForTransactionReceipt } from 'wagmi';
+import { baseSepolia } from 'wagmi/chains';
+
+const CONTRACT_ADDRESS = '0x5720D43bA0547F84D7DFd6e562868B688fBcFE5' as `0x${string}`;
+
+const CONTRACT_ABI = [
+  {
+    "type": "function",
+    "name": "number",
+    "inputs": [],
+    "outputs": [{"name": "", "type": "uint256"}],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "increment",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  }
+] as const;
+
+const BaseDApp = () => {
+  const { address, isConnected } = useAccount();
+  const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
+
+  // Read count from contract
+  const { data: count, refetch: refetchCount } = useReadContract({
+    address: CONTRACT_ADDRESS,
+    abi: CONTRACT_ABI,
+    functionName: 'number',
+    chainId: baseSepolia.id,
+  });
+
+  // Write to contract
+  const { writeContract, isPending, data: hash } = useWriteContract();
+
+  // Wait for transaction
+  const { isSuccess: isTxSuccess } = useWaitForTransactionReceipt({
+    hash: txHash,
+    chainId: baseSepolia.id,
+  });
+
+  // Update txHash when we get a new one
+  useEffect(() => {
+    if (hash) {
+      setTxHash(hash);
+    }
+  }, [hash]);
+
+  // Refetch count after successful transaction
+  useEffect(() => {
+    if (isTxSuccess) {
+      refetchCount();
+    }
+  }, [isTxSuccess, refetchCount]);
+
+  // Auto-refresh count every 10 seconds
+  useEffect(() => {
+    if (isConnected) {
+      const interval = setInterval(() => {
+        refetchCount();
+      }, 10000);
+      return () => clearInterval(interval);
+    }
+  }, [isConnected, refetchCount]);
+
+  const incrementCounter = async () => {
+    setTxHash(undefined);
+    writeContract({
+      address: CONTRACT_ADDRESS,
+      abi: CONTRACT_ABI,
+      functionName: 'increment',
+      chainId: baseSepolia.id,
+    });
+  };
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="min-h-screen bg-gradient-to-br from-blue-600 via-purple-600 to-pink-500 flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl overflow-hidden">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6 text-white">
+          <h1 className="text-3xl font-bold mb-2">Base Counter DApp</h1>
+          <p className="text-blue-100 text-sm">Built with OnchainKit</p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+        {/* Content */}
+        <div className="p-6 space-y-6">
+          {/* Wallet Connection */}
+          {!isConnected ? (
+            <div className="flex flex-col items-center gap-4">
+              <Wallet>
+                <ConnectWallet className="w-full">
+                  <Avatar className="h-6 w-6" />
+                  <Name />
+                </ConnectWallet>
+                <WalletDropdown>
+                  <Identity className="px-4 pt-3 pb-2" hasCopyAddressOnClick>
+                    <Avatar />
+                    <Name />
+                    <Address />
+                    <EthBalance />
+                  </Identity>
+                  <WalletDropdownLink icon="wallet" href="https://keys.coinbase.com">
+                    Wallet
+                  </WalletDropdownLink>
+                  <WalletDropdownDisconnect />
+                </WalletDropdown>
+              </Wallet>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Account Info */}
+              <div className="bg-gradient-to-r from-blue-50 to-purple-50 p-4 rounded-xl border border-blue-200">
+                <p className="text-xs text-gray-600 mb-2">Connected Wallet</p>
+                <Wallet>
+                  <ConnectWallet className="w-full">
+                    <Avatar className="h-6 w-6" />
+                    <Name />
+                  </ConnectWallet>
+                  <WalletDropdown>
+                    <Identity className="px-4 pt-3 pb-2" hasCopyAddressOnClick>
+                      <Avatar />
+                      <Name />
+                      <Address />
+                      <EthBalance />
+                    </Identity>
+                    <WalletDropdownLink icon="wallet" href="https://keys.coinbase.com">
+                      Wallet
+                    </WalletDropdownLink>
+                    <WalletDropdownDisconnect />
+                  </WalletDropdown>
+                </Wallet>
+                {address && (
+                  <div className="mt-2">
+                    <p className="font-mono text-sm text-gray-800 truncate">
+                      {address}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Counter Display */}
+              <div className="bg-gradient-to-br from-purple-100 to-pink-100 p-8 rounded-xl border-2 border-purple-300 text-center">
+                <p className="text-sm text-gray-600 mb-2">Current Count</p>
+                <p className="text-6xl font-bold text-purple-600 mb-4">
+                  {count?.toString() || '0'}
+                </p>
+                <button
+                  onClick={incrementCounter}
+                  disabled={isPending || !isConnected}
+                  className="bg-gradient-to-r from-purple-500 to-pink-500 text-white py-3 px-8 rounded-lg font-semibold hover:shadow-lg transform hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isPending ? 'Incrementing...' : '➕ Increment'}
+                </button>
+              </div>
+
+              {/* Transaction Hash */}
+              {txHash && (
+                <div className="bg-green-50 p-4 rounded-xl border border-green-200">
+                  <p className="text-xs text-gray-600 mb-1">Transaction Hash</p>
+                  <a
+                    href={`https://sepolia.basescan.org/tx/${txHash}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-xs text-blue-600 hover:text-blue-800 break-all underline"
+                  >
+                    {txHash}
+                  </a>
+                  {isTxSuccess && (
+                    <p className="text-xs text-green-600 mt-2">✓ Transaction confirmed!</p>
+                  )}
+                </div>
+              )}
+
+              {/* Refresh Button */}
+              <button
+                onClick={() => refetchCount()}
+                className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-2 px-4 rounded-lg text-sm transition-colors"
+              >
+                🔄 Refresh Count
+              </button>
+            </div>
+          )}
+
+          {/* Contract Info */}
+          <div className="border-t pt-4">
+            <p className="text-xs text-gray-500 text-center">
+              Contract: {CONTRACT_ADDRESS.slice(0, 6)}...{CONTRACT_ADDRESS.slice(-4)}
+            </p>
+            <p className="text-xs text-gray-400 text-center mt-1">
+              Base Sepolia Testnet
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
-}
+};
+
+export default BaseDApp;
